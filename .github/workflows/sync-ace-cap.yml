@@ -1,0 +1,67 @@
+
+name: Sync and Deploy ACE-CaP
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout ACE-CaP
+        uses: actions/checkout@v6
+        with:
+          repository: DAXIAORobotics/ACE-CaP
+          ref: main
+          path: source
+          persist-credentials: false
+
+      - name: Prepare website
+        run: |
+          mkdir -p _site/ACE-CaP
+
+          rsync -av \
+            --include='/static/***' \
+            --include='/reports/***' \
+            --include='/blog/***' \
+            --include='/*.html' \
+            --include='/*.css' \
+            --include='/*.js' \
+            --include='/*.json' \
+            --exclude='*' \
+            source/ _site/ACE-CaP/
+
+          test -f _site/ACE-CaP/index.html
+          touch _site/.nojekyll
+
+          echo '<a href="./ACE-CaP/">ACE-CaP</a>' > _site/index.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
